@@ -1,0 +1,322 @@
+f<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">f
+<style>body{margin:0}</style>
+<title>CipherLine Secure Chat</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Unbounded:wght@500;800&family=DM+Sans:wght@400;500;700&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+/* Layout: hero with live cipher line, then a three-column wire (Alice / Eve / Bob), then handshake, threats, stack */
+:root{color-scheme:dark;
+ --bg:#0c1033;--panel:#151b4d;--panel2:#1d2561;--line:#313b85;--fg:#eef0ff;--mute:#a9b0e0;
+ --plain:#ffc14d;--cipher:#4de8d4;--eve:#ff6f8b;--violet:#8f7bff;
+ --display:'Unbounded',system-ui,sans-serif;--body:'DM Sans',system-ui,sans-serif;--mono:'JetBrains Mono',ui-monospace,monospace}
+html{scroll-behavior:smooth}
+body{background:var(--bg);color:var(--fg);font:16px/1.6 var(--body);overflow-x:hidden}
+*{box-sizing:border-box}
+.wrap{max-width:1140px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+h1,h2{font-family:var(--display);line-height:1.15;text-wrap:balance;margin:0}
+h2{font-size:clamp(1.4rem,3.4vw,2.2rem);margin-bottom:12px}
+h3{margin:0 0 6px;font-size:1.05rem}
+p{margin:0 0 12px;max-width:65ch}
+.mute{color:var(--mute)}
+a{color:inherit}
+nav{display:flex;flex-wrap:wrap;gap:8px 22px;align-items:center;padding-block:18px;position:relative;z-index:2}
+nav b{font-family:var(--display);margin-right:auto}
+nav a{text-decoration:none;color:var(--mute);font-weight:500}
+nav a:hover{color:var(--cipher)}
+header{position:relative;overflow:hidden}
+#net{position:absolute;inset:0;width:100%;height:100%}
+.hero{position:relative;display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:32px;align-items:center;padding-block:40px 76px}
+h1{font-size:clamp(2rem,5.4vw,3.8rem);font-weight:800}
+h1 span{background:linear-gradient(90deg,var(--cipher),var(--violet),var(--plain),var(--cipher));background-size:300% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:flow 7s linear infinite}
+@keyframes flow{to{background-position:300% 0}}
+.hero p{font-size:1.13rem;margin:18px 0 26px;color:var(--mute)}
+button,.btn{font:700 .93rem var(--body);border:1px solid var(--line);background:var(--panel2);color:var(--fg);border-radius:10px;padding:10px 16px;cursor:pointer;text-decoration:none;display:inline-block;transition:transform .15s,box-shadow .2s,border-color .2s}
+button:hover,.btn:hover{transform:translateY(-2px);border-color:var(--cipher);box-shadow:0 8px 24px #4de8d433}
+:focus-visible{outline:3px solid var(--plain);outline-offset:2px}
+.primary{background:var(--cipher);color:var(--bg);border-color:var(--cipher)}
+.orb{position:relative;width:min(340px,100%);aspect-ratio:1;margin:auto}
+.ring{position:absolute;inset:0;border-radius:50%;border:2px dashed var(--line);animation:spin 28s linear infinite}
+.ring:nth-child(2){inset:13%;border-color:var(--violet);animation-duration:18s;animation-direction:reverse}
+.ring::after{content:"";position:absolute;top:-7px;left:50%;width:13px;height:13px;border-radius:50%;background:var(--cipher);box-shadow:0 0 20px 5px var(--cipher)}
+.ring:nth-child(2)::after{background:var(--plain);box-shadow:0 0 20px 5px var(--plain)}
+@keyframes spin{to{transform:rotate(360deg)}}
+.lock{position:absolute;inset:27%;animation:bob 4s ease-in-out infinite}
+@keyframes bob{50%{transform:translateY(-10px)}}
+.ticker{grid-column:1/-1;font-family:var(--mono);background:#151b4dcc;border:1px solid var(--line);border-radius:14px;padding:16px 18px;display:flex;flex-wrap:wrap;gap:6px 18px}
+.ticker small{color:var(--mute)}
+#scramble{color:var(--cipher);overflow-wrap:anywhere;min-width:0}
+section{padding-block:56px;scroll-margin-top:10px}
+.reveal.in{animation:rise .7s ease both}
+@keyframes rise{from{opacity:.2;transform:translateY(34px)}}
+.controls{display:flex;flex-wrap:wrap;gap:10px;margin:18px 0}
+button[aria-pressed=true]{background:var(--eve);border-color:var(--eve);color:var(--bg)}
+.stage{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.col{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:14px;display:flex;flex-direction:column;gap:10px;min-width:0}
+.col.eve{border-style:dashed;border-color:var(--eve)}
+.who{display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+.who h3{font-family:var(--display);font-size:1rem}
+.who small{color:var(--mute)}
+.log{height:340px;overflow-y:auto;display:flex;flex-direction:column;gap:8px;padding-right:4px}
+.msg{padding:9px 12px;border-radius:14px;background:var(--panel2);max-width:90%;overflow-wrap:anywhere;animation:pop .35s cubic-bezier(.2,1.5,.5,1)}
+@keyframes pop{from{transform:scale(.6);opacity:0}}
+.msg.me{align-self:flex-end;background:var(--plain);color:var(--bg)}
+.msg small{display:block;font:400 .7rem var(--mono);opacity:.8}
+.msg.bad{background:transparent;border:1px solid var(--eve);color:var(--eve)}
+.pkt{font:400 .72rem/1.5 var(--mono);border:1px solid var(--line);border-radius:10px;padding:8px;color:var(--cipher);overflow-wrap:anywhere;animation:pop .35s}
+.pkt b{color:var(--fg)} .pkt .leak{color:var(--eve);font-weight:600}
+form{display:flex;gap:8px}
+input{flex:1;min-width:0;font:16px var(--body);color:var(--fg);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:9px 12px}
+.safety{font:600 .82rem var(--mono);background:var(--bg);border-radius:10px;padding:8px 10px;color:var(--cipher)}
+.safety small{display:block;font:400 .72rem var(--body);color:var(--mute)}
+.safety.diff{color:var(--eve)}
+.wire{position:relative;height:34px;margin:12px 0}
+.wire::before{content:"";position:absolute;left:3%;right:3%;top:16px;height:2px;background:repeating-linear-gradient(90deg,var(--line) 0 10px,transparent 10px 18px)}
+.dot{position:absolute;top:5px;font:600 .7rem var(--mono);background:var(--cipher);color:var(--bg);padding:1px 8px;border-radius:20px;box-shadow:0 0 18px var(--cipher)}
+#status{min-height:3.2em;border:1px solid var(--line);border-radius:12px;padding:10px 14px;background:var(--panel)}
+.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px;margin-top:20px;counter-reset:s}
+.step{counter-increment:s;border:1px solid var(--line);border-radius:16px;padding:18px;background:var(--panel);transition:.4s}
+.step::before{content:counter(s);font:800 2rem var(--display);color:var(--violet)}
+.step.on{border-color:var(--cipher);transform:translateY(-8px);box-shadow:0 16px 36px #4de8d42e}
+.step code{font:.78rem var(--mono);color:var(--cipher)}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;min-width:560px}
+th,td{text-align:left;padding:11px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-family:var(--display);font-size:.8rem;color:var(--mute)}
+tbody tr{transition:background .2s}tbody tr:hover{background:var(--panel)}
+pre{background:#080b26;border:1px solid var(--line);border-radius:14px;padding:16px;overflow-x:auto;font:.8rem/1.7 var(--mono)}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:24px}
+.two>*{min-width:0}
+footer{border-top:1px solid var(--line);padding-block:26px;color:var(--mute)}
+@media(max-width:860px){.hero{grid-template-columns:1fr}.stage{grid-template-columns:1fr}.log{height:260px}.col.eve{order:3}.orb{width:230px}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+</style>
+
+<header>
+ <canvas id="net" aria-hidden="true"></canvas>
+ <nav class="wrap"><b>CipherLine</b><a href="#demo">Live demo</a><a href="#how">How it works</a><a href="#threats">Threats</a><a href="#code">Code</a></nav>
+ <div class="wrap hero">
+  <div>
+   <h1>Chat that the wire <span>cannot read</span></h1>
+   <p>A cyber security project on end-to-end encrypted messaging. Send a message, watch it cross the network as ciphertext, then try to attack it.</p>
+   <a class="btn primary" href="#demo">Try the live demo</a> <a class="btn" href="#how">See the handshake</a>
+  </div>
+  <div class="orb" aria-hidden="true">
+   <div class="ring"></div><div class="ring"></div>
+   <svg class="lock" viewBox="0 0 100 100"><path d="M30 46V32a20 20 0 0 1 40 0v14" fill="none" stroke="#4de8d4" stroke-width="8"/><rect x="18" y="44" width="64" height="48" rx="12" fill="#8f7bff"/><circle cx="50" cy="63" r="7" fill="#0c1033"/><rect x="46.5" y="66" width="7" height="14" rx="3" fill="#0c1033"/></svg>
+  </div>
+  <div class="ticker"><small>On the wire:</small><span id="scramble">Meet me at the library at 5 pm</span></div>
+ </div>
+</header>
+
+<main>
+<section id="demo" class="wrap reveal">
+ <h2>Live demo</h2>
+ <p class="mute">The encryption here is real and uses your browser's Web Crypto API. Alice, Bob and the network are all simulated inside this one page.</p>
+ <div class="controls">
+  <button id="mitm" aria-pressed="false">Intercept key exchange (MITM)</button>
+  <button id="tamper">Tamper with last packet</button>
+  <button id="replay">Replay last packet</button>
+  <button id="rekey">New session keys</button>
+ </div>
+ <div id="status" role="status">Setting up keys…</div>
+ <div class="wire" id="wire" aria-hidden="true"></div>
+ <div class="stage">
+  <div class="col"><div class="who"><h3>Alice</h3><small>sender and receiver</small></div>
+   <div class="safety" id="sA"><small>Safety number</small><span>…</span></div>
+   <div class="log" id="logA" aria-live="polite"></div>
+   <form data-from="A"><input id="inA" aria-label="Message from Alice" placeholder="Message Bob" maxlength="200" autocomplete="off"><button>Send</button></form></div>
+  <div class="col eve"><div class="who"><h3 style="color:var(--eve)">Eve</h3><small>attacker on the network</small></div>
+   <div class="safety" id="eveState"><small>What Eve can do</small><span>Listen only</span></div>
+   <div class="log" id="logE"></div></div>
+  <div class="col"><div class="who"><h3>Bob</h3><small>sender and receiver</small></div>
+   <div class="safety" id="sB"><small>Safety number</small><span>…</span></div>
+   <div class="log" id="logB" aria-live="polite"></div>
+   <form data-from="B"><input id="inB" aria-label="Message from Bob" placeholder="Message Alice" maxlength="200" autocomplete="off"><button>Send</button></form></div>
+ </div>
+</section>
+
+<section id="how" class="wrap reveal">
+ <h2>How it works</h2>
+ <p class="mute">Four steps turn two strangers on a public network into a private channel.</p>
+ <div class="steps">
+  <div class="step on"><h3>Make key pairs</h3><p>Each user creates a private key that never leaves the device, plus a public key to share.</p><code>ECDH P-256</code></div>
+  <div class="step"><h3>Agree on a secret</h3><p>Public keys are swapped. Each side combines its private key with the other's public key and gets the same secret.</p><code>ECDH + HKDF-SHA-256</code></div>
+  <div class="step"><h3>Verify identity</h3><p>Users compare safety numbers over another channel, such as in person. A mismatch exposes an interceptor.</p><code>SHA-256 fingerprint</code></div>
+  <div class="step"><h3>Encrypt each message</h3><p>Every message gets a fresh random IV and a tag that detects any change. A counter blocks replays.</p><code>AES-256-GCM</code></div>
+ </div>
+</section>
+
+<section id="threats" class="wrap reveal">
+ <h2>Threats and defences</h2>
+ <div class="scroll"><table>
+  <thead><tr><th>Attack</th><th>Defence</th><th>Try it in the demo</th></tr></thead>
+  <tbody>
+   <tr><td>Eavesdropping</td><td>AES-256-GCM encryption</td><td>Send a message and read Eve's panel</td></tr>
+   <tr><td>Message tampering</td><td>GCM authentication tag</td><td>Tamper with last packet</td></tr>
+   <tr><td>Replay</td><td>Authenticated sequence number</td><td>Replay last packet</td></tr>
+   <tr><td>Man in the middle</td><td>Safety number comparison</td><td>Intercept key exchange, then compare numbers</td></tr>
+  </tbody></table></div>
+ <h3 style="margin-top:26px">Limitations</h3>
+ <p class="mute">This is a teaching prototype. It has no real server, user accounts or key storage. Keys change only when you ask, so it lacks the per-message forward secrecy of the Signal protocol's Double Ratchet. It also does not hide metadata such as who sent a message, when, or how long it was. Encryption cannot protect a device that is already infected.</p>
+</section>
+
+<section id="code" class="wrap reveal">
+ <h2>Core implementation</h2>
+ <div class="two">
+<div><h3>Key agreement</h3><pre>const mine = await crypto.subtle.generateKey(
+  { name: "ECDH", namedCurve: "P-256" },
+  false, ["deriveBits"]);
+
+const secret = await crypto.subtle.deriveBits(
+  { name: "ECDH", public: theirPublicKey },
+  mine.privateKey, 256);
+
+// HKDF turns the secret into one AES key
+// for each direction (A→B and B→A)</pre></div>
+<div><h3>Encrypt and authenticate</h3><pre>const iv = crypto.getRandomValues(
+  new Uint8Array(12));
+const header = encode(`${from}|${seq}`);
+
+const ciphertext = await crypto.subtle.encrypt(
+  { name: "AES-GCM", iv,
+    additionalData: header },
+  sendKey, encode(message));
+
+// decrypt() throws if any byte
+// of header or ciphertext changed</pre></div>
+ </div>
+</section>
+</main>
+<footer><div class="wrap">CipherLine, a cyber security project on secure chat applications.</div></footer>
+
+<script>
+const $=s=>document.querySelector(s), enc=new TextEncoder(), dec=new TextDecoder();
+const calm=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const hex=b=>[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('');
+const name={A:'Alice',B:'Bob'}, other={A:'B',B:'A'};
+let peers, eve, last=null, mitm=false;
+
+function el(parent,cls,text,small){
+ const d=document.createElement('div');d.className=cls;d.textContent=text;
+ if(small){const s=document.createElement('small');s.textContent=small;d.appendChild(s)}
+ $(parent).appendChild(d);$(parent).scrollTop=1e9;return d}
+const say=t=>$('#status').textContent=t;
+
+const pair=()=>crypto.subtle.generateKey({name:'ECDH',namedCurve:'P-256'},false,['deriveBits']);
+const raw=k=>crypto.subtle.exportKey('raw',k);
+// Returns directional AES keys for the two public keys this side believes are Alice's and Bob's
+async function derive(priv,theirPub,pubA,pubB){
+ const secret=await crypto.subtle.deriveBits({name:'ECDH',public:theirPub},priv,256);
+ const base=await crypto.subtle.importKey('raw',secret,'HKDF',false,['deriveKey']);
+ const transcript=new Uint8Array([...new Uint8Array(pubA),...new Uint8Array(pubB)]);
+ const salt=await crypto.subtle.digest('SHA-256',transcript);
+ const key=dir=>crypto.subtle.deriveKey({name:'HKDF',hash:'SHA-256',salt,info:enc.encode(dir)},base,{name:'AES-GCM',length:256},false,['encrypt','decrypt']);
+ const safety=hex(salt).slice(0,20).toUpperCase().match(/.{4}/g).join(' ');
+ return {AB:await key('A>B'),BA:await key('B>A'),safety}}
+
+async function handshake(){
+ const a=await pair(),b=await pair(),pa=await raw(a.publicKey),pb=await raw(b.publicKey);
+ let seenByA=pb,seenByB=pa,toA=b.publicKey,toB=a.publicKey;eve=null;
+ if(mitm){
+  const e=await pair(),pe=await raw(e.publicKey);
+  seenByA=seenByB=pe;toA=toB=e.publicKey;
+  eve={withA:await derive(e.privateKey,a.publicKey,pa,pe),withB:await derive(e.privateKey,b.publicKey,pe,pb)}}
+ peers={A:{...await derive(a.privateKey,toA,pa,seenByA),seq:0,seen:0},
+        B:{...await derive(b.privateKey,toB,seenByB,pb),seq:0,seen:0}};
+ last=null;
+ const same=peers.A.safety===peers.B.safety;
+ for(const p of ['A','B']){const s=$('#s'+p);s.querySelector('span').textContent=peers[p].safety;s.classList.toggle('diff',!same)}
+ $('#eveState span').textContent=mitm?'Read and forward (swapped keys)':'Listen only';
+ el('#logE','pkt',mitm?'Key exchange hijacked. Eve gave both users her own public key.':'Saw both public keys. Without a private key she cannot compute the secret.');
+ say(mitm?'Eve is in the middle. Messages still arrive, but the two safety numbers no longer match. That is how users catch her.'
+        :'Secure session ready. Alice and Bob have matching safety numbers.')}
+
+const dirKey=(set,from)=>from==='A'?set.AB:set.BA;
+async function seal(key,from,seq,text){
+ const iv=crypto.getRandomValues(new Uint8Array(12));
+ const data=await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:enc.encode(from+'|'+seq)},key,enc.encode(text));
+ return {from,seq,iv,data:new Uint8Array(data)}}
+async function open(key,p){
+ return dec.decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:p.iv,additionalData:enc.encode(p.from+'|'+p.seq)},key,p.data))}
+
+function fly(from){
+ if(calm||!$('#wire').animate)return Promise.resolve();
+ const d=document.createElement('span');d.className='dot';d.textContent='🔒 packet';$('#wire').appendChild(d);
+ const ends=from==='A'?['3%','85%']:['85%','3%'];
+ const a=d.animate([{left:ends[0]},{left:ends[1]}],{duration:700,easing:'ease-in-out'});
+ return new Promise(r=>{const done=()=>{d.remove();r()};a.onfinish=done;setTimeout(done,900)})}
+
+async function deliver(p,animate=true){
+ const to=other[p.from], me=peers[to];
+ if(animate)await fly(p.from);
+ let packet=p, spied=null;
+ if(eve){
+  try{spied=await open(dirKey(p.from==='A'?eve.withA:eve.withB,p.from),p);
+      packet=await seal(dirKey(to==='A'?eve.withA:eve.withB,p.from),p.from,p.seq,spied)}catch(e){}}
+ const box=el('#logE','pkt','');
+ box.innerHTML=`<b>${name[p.from]} → ${name[to]}, packet #${p.seq}</b><br>iv ${hex(p.iv)}<br>data ${hex(p.data)}`;
+ if(spied!==null){const s=document.createElement('div');s.className='leak';s.textContent='Eve reads: '+spied;box.appendChild(s)}
+ $('#logE').scrollTop=1e9;
+ try{
+  const text=await open(dirKey(me,p.from),packet);
+  if(packet.seq<=me.seen){el('#log'+to,'msg bad','Rejected: replayed packet #'+packet.seq);say('Replay blocked. '+name[to]+' already accepted packet #'+packet.seq+'.');return}
+  me.seen=packet.seq;el('#log'+to,'msg',text,'decrypted and verified, #'+packet.seq)
+ }catch(e){el('#log'+to,'msg bad','Rejected: authentication failed');say('Tampering detected. The GCM tag did not match, so '+name[to]+' discarded the packet.')}}
+
+async function send(from,text){
+ const me=peers[from], p=await seal(dirKey(me,from),from,++me.seq,text);
+ el('#log'+from,'msg me',text,'encrypted, #'+p.seq);last=p;
+ await deliver(p)}
+
+let queue=Promise.resolve();
+const run=f=>queue=queue.then(f).catch(e=>say('Something went wrong: '+e.message+'. Reload the page and try again.'));
+
+document.querySelectorAll('form').forEach(f=>f.addEventListener('submit',e=>{
+ e.preventDefault();const i=f.querySelector('input'),t=i.value.trim();if(!t)return;i.value='';run(()=>send(f.dataset.from,t))}));
+const clear=()=>['#logA','#logB','#logE'].forEach(s=>$(s).textContent='');
+$('#mitm').onclick=()=>{mitm=!mitm;$('#mitm').setAttribute('aria-pressed',mitm);run(async()=>{clear();await handshake()})};
+$('#rekey').onclick=()=>run(async()=>{clear();await handshake()});
+$('#tamper').onclick=()=>run(async()=>{
+ if(!last)return say('Send a message first, then tamper with it.');
+ const data=last.data.slice();data[0]^=1;el('#logE','pkt','Eve flips one bit and sends the packet again.');await deliver({...last,data})});
+$('#replay').onclick=()=>run(async()=>{
+ if(!last)return say('Send a message first, then replay it.');
+ el('#logE','pkt','Eve resends a copy of packet #'+last.seq+'.');await deliver(last)});
+
+if(!window.crypto||!crypto.subtle) say('This browser does not allow Web Crypto here. Open the page in an up-to-date browser over HTTPS or localhost.');
+else run(async()=>{await handshake();await send('A','Hi Bob, is this line safe?');await send('B','Yes. Check that our safety numbers match.')});
+
+/* hero: scrambling ciphertext */
+const phrases=['Meet me at the library at 5 pm','The exam notes are in the shared folder','Never share your private key'];
+let n=0;
+function scramble(){
+ const t=phrases[n++%phrases.length],glyph='0123456789abcdef#%&/<>=+';let f=0;
+ const id=setInterval(()=>{f++;
+  const k=f<20?f:f<45?20:Math.max(0,65-f), cut=Math.round(t.length*k/20);
+  $('#scramble').textContent=[...t].map((c,i)=>i<cut&&c!==' '?glyph[Math.random()*glyph.length|0]:c).join('');
+  if(f>=65){clearInterval(id);$('#scramble').textContent=t;setTimeout(scramble,1600)}},60)}
+if(!calm)setTimeout(scramble,900);
+
+/* hero: network of nodes */
+const cv=$('#net'),g=cv.getContext('2d');let W,H,nodes=[];
+function size(){W=cv.width=cv.offsetWidth;H=cv.height=cv.offsetHeight;
+ nodes=Array.from({length:Math.min(80,W/16|0)},()=>({x:Math.random()*W,y:Math.random()*H,vx:Math.random()-.5,vy:Math.random()-.5}))}
+function draw(){
+ g.clearRect(0,0,W,H);
+ nodes.forEach((a,i)=>{
+  if(!calm){a.x+=a.vx*.5;a.y+=a.vy*.5;if(a.x<0||a.x>W)a.vx*=-1;if(a.y<0||a.y>H)a.vy*=-1}
+  g.fillStyle='rgba(77,232,212,.7)';g.fillRect(a.x,a.y,2.5,2.5);
+  for(let j=i+1;j<nodes.length;j++){const b=nodes[j],d=Math.hypot(a.x-b.x,a.y-b.y);
+   if(d<120){g.strokeStyle=`rgba(143,123,255,${.45*(1-d/120)})`;g.beginPath();g.moveTo(a.x,a.y);g.lineTo(b.x,b.y);g.stroke()}}});
+ if(!calm)requestAnimationFrame(draw)}
+size();draw();addEventListener('resize',()=>{size();if(calm)draw()});
+
+/* scroll reveal and handshake step highlight */
+if('IntersectionObserver' in window){const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target)}}),{threshold:.08});
+ document.querySelectorAll('.reveal').forEach(s=>io.observe(s))}
+const steps=[...document.querySelectorAll('.step')];let s=0;
+if(!calm)setInterval(()=>{steps[s].classList.remove('on');s=(s+1)%steps.length;steps[s].classList.add('on')},2200);
+</script>
